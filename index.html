@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04080a">
+<title>Conrad Francis · Inspired Money</title>
+<style>
+  :root {
+    --holo: 110, 255, 210;          /* hologram colour (mint green) */
+    --bg: #04080a;
+    --yellow: #ffd23f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: #e8fff7; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden; -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
+    background: radial-gradient(120% 70% at 50% 85%, rgba(var(--holo), .10), transparent 60%), var(--bg);
+  }
+  header { text-align: center; flex: none; position: relative; z-index: 2; }
+  h1 {
+    font-size: clamp(22px, 6.4vw, 30px); font-weight: 700; letter-spacing: .04em;
+    color: rgb(var(--holo)); text-shadow: 0 0 12px rgba(var(--holo), .55);
+  }
+  .tagline {
+    margin-top: 2px; font-size: clamp(12px, 3.6vw, 15px); letter-spacing: .12em; text-transform: uppercase;
+    color: rgba(var(--holo), .75);
+  }
+  .stage { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .scan {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 3px, rgba(0,0,0,.16) 3px 4px);
+    animation: scroll 8s linear infinite;
+  }
+  @keyframes scroll { to { background-position: 0 60px; } }
+  .controls { flex: none; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+  button {
+    font: inherit; font-weight: 700; font-size: 17px; border-radius: 999px; padding: 14px 20px; cursor: pointer;
+    transition: opacity .4s, transform .15s, box-shadow .3s;
+  }
+  button:active { transform: scale(.97); }
+  #hear {
+    color: rgb(var(--holo)); background: rgba(var(--holo), .08);
+    border: 1.5px solid rgba(var(--holo), .7); box-shadow: 0 0 14px rgba(var(--holo), .25);
+  }
+  #hear.gone { opacity: 0; pointer-events: none; }
+  #save {
+    color: #1b1400; background: var(--yellow); border: none;
+    box-shadow: 0 0 0 rgba(255, 210, 63, 0);
+  }
+  #save.glow { animation: glow .7s ease-in-out infinite alternate; }
+  @keyframes glow {
+    from { box-shadow: 0 0 6px 1px rgba(255, 210, 63, .5); }
+    to   { box-shadow: 0 0 26px 8px rgba(255, 210, 63, .85); transform: scale(1.03); }
+  }
+  .legal {
+    flex: none; margin-top: 8px; max-width: 420px; text-align: center;
+    font-size: 9px; line-height: 1.35; color: rgba(232, 255, 247, .38);
+  }
+  /* Social links: a dark glass circle; the glow belongs to the circle, never to the brand logo */
+  .social {
+    position: absolute; z-index: 1; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+    border-radius: 50%; display: grid; place-items: center; text-decoration: none;
+    background: rgba(10, 22, 24, .55); border: 1px solid rgba(255, 255, 255, .18);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: 0 0 16px 2px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .12);
+    opacity: 0; transform: translateY(var(--rise, 120px)) scale(.6);
+    transition: opacity .9s ease-out, transform 1.1s cubic-bezier(.2, .9, .3, 1.15);
+  }
+  .social.up { opacity: 1; transform: translateY(0) scale(1); }
+  .social.up .bob { animation: bob 3.2s ease-in-out infinite; animation-delay: var(--delay, 0s); }
+  .social .bob { display: grid; place-items: center; width: 100%; height: 100%; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  .social .logo {
+    width: 34px; height: 34px; border-radius: 9px; background: #fff;
+    display: grid; place-items: center; overflow: hidden;
+    font: 700 9px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #222; text-align: center;
+  }
+  .social .logo img { width: 30px; height: 30px; object-fit: contain; display: block; }
+  video { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .social { transition: none; }
+    .social.up .bob { animation: none; }
+    .scan { display: none; }
+    #save.glow { animation: none; box-shadow: 0 0 22px 6px rgba(255, 210, 63, .8); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Conrad Francis</h1>
+    <p class="tagline">Founder, Inspired Money</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="holo" aria-label="Hologram of Conrad Francis"></canvas>
+    <div class="scan" id="scan"></div>
+    <!-- Official logo files go in the logo slots (logos/linkedin.png etc). Until then each shows its name. -->
+    <a class="social" data-side="left" data-row="0" style="--glow: rgba(10,102,194,.55); --delay: 0s"
+       href="https://www.linkedin.com/in/conradfrancis/" target="_blank" rel="noopener" aria-label="Conrad on LinkedIn">
+      <span class="bob"><span class="logo" data-logo="linkedin">LinkedIn</span></span></a>
+    <a class="social" data-side="left" data-row="1" style="--glow: rgba(8,102,255,.55); --delay: .8s"
+       href="https://www.facebook.com/conrad.francis1" target="_blank" rel="noopener" aria-label="Conrad on Facebook">
+      <span class="bob"><span class="logo" data-logo="facebook">Face&shy;book</span></span></a>
+    <a class="social" data-side="right" data-row="0.5" style="--glow: rgba(255,0,0,.5); --delay: 1.6s"
+       href="https://www.youtube.com/@InspiredMoneyWestPerth" target="_blank" rel="noopener" aria-label="Inspired Money on YouTube">
+      <span class="bob"><span class="logo" data-logo="youtube">YouTube</span></span></a>
+  </div>
+
+  <div class="controls">
+    <button id="hear" type="button">▶ Tap to hear me</button>
+    <button id="save" type="button">Save contact</button>
+  </div>
+
+  <p class="legal">FML Financial Solutions Pty Ltd ACN 148 937 222 trading as Inspired Money, a Corporate Authorised Representative of Inspired Financial Group, AFSL 494196.</p>
+</div>
+
+<!-- Each video is side by side: colour on the left, cut-out mask on the right -->
+<video id="idle" src="standing.mp4" muted loop playsinline autoplay preload="auto"></video>
+<video id="greet" src="greeting.mp4" playsinline preload="auto"></video>
+
+<script>
+(() => {
+  const POINT_START = 8.5, POINT_END = 10.2;   // seconds in the greeting where Conrad points at Save contact
+  const BLEND = 0.5;                          // seconds of blend from greeting back to the loop
+  const HOLO = [110, 255, 210];
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('holo');
+  const ctx = canvas.getContext('2d');
+  const idle = document.getElementById('idle');
+  const greet = document.getElementById('greet');
+  const hear = document.getElementById('hear');
+  const save = document.getElementById('save');
+
+  // Grid the video is sampled at: one dot per cell.
+  const GW = 180, GH = 320;
+  // Smooth tinted copy of the figure, drawn under the dots so they read as one solid image.
+  const under = document.createElement('canvas');
+  under.width = GW; under.height = GH;
+  const uctx = under.getContext('2d');
+  const uimg = uctx.createImageData(GW, GH);
+
+  // Dot layer: each cell is DS x DS pixels with a soft 3x3 dot in it.
+  const DS = 3;
+  const dcan = document.createElement('canvas');
+  dcan.width = GW * DS; dcan.height = GH * DS;
+  const dctx = dcan.getContext('2d');
+  const dimg = dctx.createImageData(dcan.width, dcan.height);
+  const dbuf = new Uint32Array(dimg.data.buffer);
+  const pack = a => ((a << 24) | (HOLO[2] << 16) | (HOLO[1] << 8) | HOLO[0]) >>> 0;
+  const DOT = new Uint32Array(256), DOT_EDGE = new Uint32Array(256), DOT_CORNER = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { DOT[i] = pack(i); DOT_EDGE[i] = pack((i * 0.55) | 0); DOT_CORNER[i] = pack((i * 0.22) | 0); }
+  const sampler = document.createElement('canvas');
+  sampler.width = GW * 2; sampler.height = GH;
+  const sctx = sampler.getContext('2d', { willReadFrequently: true });
+
+  // Glow layer, drawn small and scaled up for a cheap bloom.
+  const bloom = document.createElement('canvas');
+  const bctx = bloom.getContext('2d');
+
+  // A soft round dot sprite.
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 32;
+  {
+    const d = dot.getContext('2d');
+    const g = d.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, `rgba(${HOLO},1)`);
+    g.addColorStop(0.35, `rgba(${HOLO},.9)`);
+    g.addColorStop(1, `rgba(${HOLO},0)`);
+    d.fillStyle = g; d.fillRect(0, 0, 32, 32);
+  }
+
+  let W = 0, H = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = stage.clientWidth; H = stage.clientHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    bloom.width = Math.max(1, Math.round(W / 4)); bloom.height = Math.max(1, Math.round(H / 4));
+  }
+  addEventListener('resize', resize); resize();
+
+  // Social circles float either side of the legs, between the knees and the hips.
+  const socials = [...document.querySelectorAll('.social')];
+  function placeSocials() {
+    const discY = H * 0.9, figH = discY / 0.95, figW = figH * (GW / GH);
+    const r = 27, gap = 10;
+    const halfLegs = figW * 0.24;                       // half the width across the legs
+    socials.forEach(a => {
+      const left = a.dataset.side === 'left';
+      let x = W / 2 + (left ? -1 : 1) * (halfLegs + r + gap);
+      x = Math.max(r + 4, Math.min(W - r - 4, x));
+      const y = discY - figH * (0.44 - 0.14 * parseFloat(a.dataset.row));
+      a.style.left = x + 'px'; a.style.top = y + 'px';
+      a.style.setProperty('--rise', (discY - y) + 'px'); // start inside the projector
+    });
+  }
+  addEventListener('resize', placeSocials); placeSocials();
+  socials.forEach((a, i) => setTimeout(() => a.classList.add('up'), reduceMotion ? 0 : 600 + i * 250));
+  // Use the official logo file when it is there; keep the plain name if it isn't.
+  document.querySelectorAll('[data-logo]').forEach(el => {
+    const img = new Image();
+    img.alt = ''; img.onload = () => { el.textContent = ''; el.appendChild(img); };
+    img.src = 'logos/' + el.dataset.logo + '.png';
+  });
+
+  // Dust motes rising in the beam.
+  const dust = Array.from({ length: reduceMotion ? 0 : 36 }, () => newMote(true));
+  function newMote(anywhere) {
+    return { x: Math.random() * 2 - 1, y: anywhere ? Math.random() : 0, v: 0.02 + Math.random() * 0.05, r: 0.6 + Math.random() * 1.4, a: 0.15 + Math.random() * 0.35 };
+  }
+
+  // Gentle flicker: at most one short dip every couple of seconds.
+  let flickerUntil = 0, nextFlicker = performance.now() + 2500;
+
+  let mode = 'idle';
+  idle.play().catch(() => {});
+
+  hear.addEventListener('click', () => {
+    greet.currentTime = 0;
+    greet.muted = false;
+    greet.play().then(() => {
+      mode = 'greet';
+      hear.classList.add('gone');
+    }).catch(() => {});
+  });
+  greet.addEventListener('ended', () => {
+    mode = 'idle';
+    save.classList.remove('glow');
+    setTimeout(() => (hear.style.display = 'none'), 450);
+  });
+  // Opening the .vcf shows the phone's own "Add contact" screen (iPhone and Android).
+  save.addEventListener('click', () => { location.href = 'conrad-francis.vcf'; });
+
+  // Read one video frame into the sampler and return [colour, mask] pixel arrays.
+  function sample(video) {
+    if (video.readyState < 2) return null;
+    sctx.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, GW * 2, GH);
+    return sctx.getImageData(0, 0, GW * 2, GH).data;
+  }
+
+  function drawFigure(px, weight, box, alphaMul) {
+    if (!px || weight <= 0) return;
+    const cell = box.h / GH;
+    const size = cell * 1.7;
+
+    // 1. smooth underlay
+    const u = uimg.data;
+    for (let i = 0, n = GW * GH; i < n; i++) {
+      const y = (i / GW) | 0, x = i - y * GW;
+      const ci = (y * GW * 2 + x) * 4, mi = ci + GW * 4;
+      const lum = Math.pow((px[ci] * 0.3 + px[ci + 1] * 0.59 + px[ci + 2] * 0.11) / 255, 0.7);
+      const k = 0.15 + 0.85 * lum;
+      u[i * 4] = HOLO[0] * k; u[i * 4 + 1] = HOLO[1] * k; u[i * 4 + 2] = HOLO[2] * k;
+      u[i * 4 + 3] = px[mi];
+    }
+    uctx.putImageData(uimg, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.45 * weight * alphaMul;
+    ctx.drawImage(under, box.x, box.y, box.w, box.h);
+
+    // 2. dots on top, written straight into a pixel buffer (much faster on phones than drawing each dot)
+    dbuf.fill(0);
+    const RW = GW * DS;
+    for (let y = 0; y < GH; y++) {
+      for (let x = 0; x < GW; x++) {
+        const ci = (y * GW * 2 + x) * 4;
+        const m = px[ci + GW * 4] / 255;
+        if (m < 0.2) continue;
+        // square root lifts darker areas (face, trousers) so features still read in light
+        const lum = Math.pow((px[ci] * 0.3 + px[ci + 1] * 0.59 + px[ci + 2] * 0.11) / 255, 0.7);
+        const b = Math.min(1, m * (0.14 + 0.86 * lum));
+        if (b < 0.04) continue;
+        const c = (y * DS + 1) * RW + x * DS + 1;          // centre pixel of this cell's 3x3 dot
+        const a0 = DOT[(b * 255) | 0], a1 = DOT_EDGE[(b * 255) | 0], a2 = DOT_CORNER[(b * 255) | 0];
+        dbuf[c] = a0;
+        dbuf[c - 1] = a1; dbuf[c + 1] = a1; dbuf[c - RW] = a1; dbuf[c + RW] = a1;
+        dbuf[c - RW - 1] = a2; dbuf[c - RW + 1] = a2; dbuf[c + RW - 1] = a2; dbuf[c + RW + 1] = a2;
+      }
+    }
+    dctx.putImageData(dimg, 0, 0);
+    ctx.globalAlpha = weight * alphaMul;
+    ctx.drawImage(dcan, box.x, box.y, box.w, box.h);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!W || !H) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, W, H);
+
+    // Where the figure sits: source rows ~3%..97% map to the top of the stage down to the disc.
+    const discY = H * 0.9;
+    const figH = discY / 0.95;
+    const figW = figH * (GW / GH);
+    const box = { x: (W - figW) / 2, y: discY - figH * 0.965, h: figH, w: figW };
+    const cx = W / 2;
+    const discR = Math.min(W * 0.36, figW * 0.62);
+
+    // Projector beam
+    ctx.globalCompositeOperation = 'lighter';
+    const beam = ctx.createLinearGradient(0, discY, 0, box.y);
+    beam.addColorStop(0, `rgba(${HOLO},.20)`);
+    beam.addColorStop(1, `rgba(${HOLO},0)`);
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(cx - discR, discY);
+    ctx.lineTo(cx - discR * 1.25, box.y + figH * 0.05);
+    ctx.lineTo(cx + discR * 1.25, box.y + figH * 0.05);
+    ctx.lineTo(cx + discR, discY);
+    ctx.closePath(); ctx.fill();
+
+    // Projector disc
+    ctx.save();
+    ctx.translate(cx, discY); ctx.scale(1, 0.22);
+    let g = ctx.createRadialGradient(0, 0, 0, 0, 0, discR);
+    g.addColorStop(0, `rgba(${HOLO},.55)`);
+    g.addColorStop(0.7, `rgba(${HOLO},.18)`);
+    g.addColorStop(1, `rgba(${HOLO},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, discR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(${HOLO},.85)`; ctx.lineWidth = 2.5 / 0.22 / 2;
+    ctx.beginPath(); ctx.arc(0, 0, discR * 0.82, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(${HOLO},.35)`;
+    ctx.beginPath(); ctx.arc(0, 0, discR * 0.55, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Flicker
+    let alphaMul = 1;
+    if (!reduceMotion) {
+      if (now > nextFlicker) { flickerUntil = now + 70; nextFlicker = now + 1800 + Math.random() * 3200; }
+      if (now < flickerUntil) alphaMul = 0.72;
+    }
+
+    // Figure: the loop, the greeting, or a blend of the two at the end of the greeting
+    let wIdle = 1, wGreet = 0;
+    if (mode === 'greet') {
+      const t = greet.currentTime, d = greet.duration || 11;
+      const left = d - t;
+      if (left <= BLEND) {
+        if (idle.paused || idle.currentTime > 1) { idle.currentTime = 0; idle.play().catch(() => {}); }
+        wGreet = Math.max(0, left / BLEND); wIdle = 1 - wGreet;
+      } else { wIdle = 0; wGreet = 1; }
+      save.classList.toggle('glow', t >= POINT_START && t <= POINT_END);
+    }
+    if (wGreet > 0) drawFigure(sample(greet), wGreet, box, alphaMul);
+    if (wIdle > 0) drawFigure(sample(idle), wIdle, box, alphaMul);
+
+    // Dust
+    if (dust.length) {
+      ctx.fillStyle = `rgb(${HOLO})`;
+      for (const p of dust) {
+        p.y += p.v / 60;
+        if (p.y > 1) Object.assign(p, newMote(false));
+        const yy = discY - p.y * (discY - box.y);
+        const spread = discR * (1 + p.y * 0.25);
+        ctx.globalAlpha = p.a * (1 - p.y);
+        ctx.beginPath(); ctx.arc(cx + p.x * spread, yy, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Bloom: shrink the frame, blur by scaling, add it back on top
+    ctx.globalAlpha = 1;
+    bctx.clearRect(0, 0, bloom.width, bloom.height);
+    bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.4;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
